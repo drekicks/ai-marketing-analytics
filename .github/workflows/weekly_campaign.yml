@@ -1,0 +1,74 @@
+name: Weekly synthetic campaign
+
+# Generates one synthetic campaign into Neon and rebuilds the dbt models.
+# Manual only in this repository: add the DB_* secrets, then run it from the
+# Actions tab (or add a schedule: block to run it weekly).
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Generate and print only; do not write to Neon"
+        type: boolean
+        default: false
+      seed:
+        description: "Optional seed to reproduce a previous run"
+        required: false
+      run_date:
+        description: "Optional YYYY-MM-DD to treat as today (backfill a missed week)"
+        required: false
+
+concurrency:
+  group: neon-dbt
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: "5432"
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_SSLMODE: require
+      NEON_DB_HOST: ${{ secrets.DB_HOST }}
+      NEON_DB_NAME: ${{ secrets.DB_NAME }}
+      NEON_DB_USER: ${{ secrets.DB_USER }}
+      NEON_DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+    steps:
+      - name: Check Neon secrets
+        run: |
+          missing=()
+          for name in DB_HOST DB_NAME DB_USER DB_PASSWORD; do
+            if [ -z "${!name}" ]; then missing+=("$name"); fi
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing secrets: ${missing[*]}. Add them under Settings > Secrets and variables > Actions > Repository secrets (not Variables, not an Environment)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt dbt-postgres
+
+      - name: Generate campaign and load into Neon
+        run: |
+          args=()
+          if [ "${{ inputs.dry_run }}" = "true" ]; then args+=(--dry-run); fi
+          if [ -n "${{ inputs.seed }}" ]; then args+=(--seed "${{ inputs.seed }}"); fi
+          if [ -n "${{ inputs.run_date }}" ]; then args+=(--run-date "${{ inputs.run_date }}"); fi
+          python -m tools.synthetic_data_creation.campaign_generation "${args[@]}"
+
+      - name: Build CRM models and tests
+        if: ${{ inputs.dry_run != true }}
+        working-directory: marketing_analytics_dbt
+        run: |
+          dbt deps
+          dbt build --selector crm --target neon --profiles-dir ../.github/dbt

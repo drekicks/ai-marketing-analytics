@@ -1,0 +1,36 @@
+# Environment variables and credentials
+.env
+gha-creds-*.json
+
+# Virtual environments
+.venv/
+.venv-chainlit/
+
+# Python and test caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editors and OS files
+.idea/
+.vscode/
+.DS_Store
+
+# Generated output (charts, model comparisons)
+output/
+logs/
+
+# Generated data; keep the demo snapshots the app reads in CSV mode
+data/*
+!data/demo/
+!data/demo/*.csv
+
+# dbt build artifacts and anonymous user id
+marketing_analytics_dbt/target/
+marketing_analytics_dbt/dbt_packages/
+marketing_analytics_dbt/logs/
+.github/dbt/.user.yml
+
+# Chainlit runtime files (translations are regenerated at start-up)
+.chainlit/translations/
+.files/

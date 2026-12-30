@@ -1,0 +1,8 @@
+selectors:
+  - name: crm
+    description: CRM models, their upstream dependencies, and tests whose dependencies are in the CRM build.
+    definition:
+      method: tag
+      value: crm
+      parents: true
+      indirect_selection: cautious

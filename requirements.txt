@@ -1,0 +1,13 @@
+matplotlib
+numpy
+openai
+openpyxl
+pandas
+psycopg[binary]
+python-dotenv
+PyYAML
+requests
+SQLAlchemy
+sqlglot
+streamlit
+tabulate
