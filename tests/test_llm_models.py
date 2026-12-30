@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 
 import pytest
-import httpx
 from openai import BadRequestError
 
 import app.ai.llm_client_api as llm
@@ -29,9 +28,12 @@ class FakeResponses:
 
 
 def _bad_request(message: str) -> BadRequestError:
-    # A real httpx request/response pair: newer SDK versions read request.headers.
-    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
-    response = httpx.Response(400, request=request)
+    # Stand-in request/response with only the attributes the SDK reads, so the test
+    # works whichever HTTP library the installed SDK uses (httpx or httpx2).
+    request = SimpleNamespace(headers={})
+    response = SimpleNamespace(
+        request=request, status_code=400, headers={}, history=[], next_request=None,
+    )
     return BadRequestError(message, response=response, body=None)
 
 
